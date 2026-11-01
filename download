@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# outputs of the experiments (regenerate with scripts/run_experiments.py)
+results/*
+!results/.gitkeep
+solutions/

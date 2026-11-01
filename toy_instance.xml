@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Hand-made toy instance (7 days, 6 rooms, 12 patients) in the format of the or-pas benchmark.
+  It is only meant for unit tests and smoke runs: 3 patients already present, 3 urgent patients, 6 elective patients,
+  4 surgeries, a needed room feature (P06 -> only B1), a preferred feature (P07), a variable length of stay (P04)
+  and mixed-gender rooms (A2, B2 are SameGender).
+  Day 0 = Monday 2024-01-01. Horizon H = 7 days, validator horizon 2H = 14 days.
+-->
+<OrPasu_main name="toy_instance">
+  <descriptor>
+    <Horizon start_day="2024-01-01" num_days="7"/>
+  </descriptor>
+
+  <specialisms>
+    <specialism>Gen</specialism>
+    <specialism>Ortho</specialism>
+  </specialisms>
+
+  <features>
+    <feature>oxygen</feature>
+    <feature>telemetry</feature>
+  </features>
+
+  <departments>
+    <department name="DeptA" min_age="0" max_age="120">
+      <main_specialisms>
+        <specialism>Gen</specialism>
+      </main_specialisms>
+      <aux_specialisms>
+        <specialism>Ortho</specialism>
+      </aux_specialisms>
+    </department>
+    <department name="DeptB" min_age="0" max_age="120">
+      <main_specialisms>
+        <specialism>Ortho</specialism>
+      </main_specialisms>
+      <aux_specialisms>
+        <specialism>Gen</specialism>
+      </aux_specialisms>
+    </department>
+  </departments>
+
+  <rooms>
+    <room name="A1" capacity="2" department="DeptA" gender_policy="Any"/>
+    <room name="A2" capacity="2" department="DeptA" gender_policy="SameGender">
+      <features>
+        <feature>oxygen</feature>
+      </features>
+    </room>
+    <room name="A3" capacity="1" department="DeptA" gender_policy="Any"/>
+    <room name="B1" capacity="2" department="DeptB" gender_policy="Any">
+      <features>
+        <feature>oxygen</feature>
+        <feature>telemetry</feature>
+      </features>
+    </room>
+    <room name="B2" capacity="2" department="DeptB" gender_policy="SameGender"/>
+    <room name="B3" capacity="1" department="DeptB" gender_policy="FemaleOnly"/>
+  </rooms>
+
+  <treatments>
+    <treatment name="Med" specialism="Gen" surgery="0" length="0"/>
+    <treatment name="Hip" specialism="Ortho" surgery="1" length="120"/>
+  </treatments>
+
+  <or_slots slot_length="180">
+    <day name="2024-01-01"><specialism name="Ortho" number_or_slots="1"/></day>
+    <day name="2024-01-02"><specialism name="Ortho" number_or_slots="1"/></day>
+    <day name="2024-01-03"><specialism name="Ortho" number_or_slots="1"/></day>
+    <day name="2024-01-04"><specialism name="Ortho" number_or_slots="1"/></day>
+    <day name="2024-01-05"><specialism name="Ortho" number_or_slots="1"/></day>
+  </or_slots>
+
+  <patients>
+    <!-- already present on day 0 (attribute `room`) -->
+    <patient name="P01" age="70" gender="Male" treatment="Med" registration="2024-01-01" admission="2024-01-01" discharge="2024-01-04" room="A1">
+      <room_properties/>
+    </patient>
+    <patient name="P02" age="45" gender="Female" treatment="Med" registration="2024-01-01" admission="2024-01-01" discharge="2024-01-03" room="A2">
+      <room_properties/>
+    </patient>
+    <patient name="P03" age="62" gender="Male" treatment="Hip" registration="2024-01-01" admission="2024-01-01" discharge="2024-01-05" room="B1" surgery_day="2024-01-02">
+      <room_properties/>
+    </patient>
+
+    <!-- elective patients -->
+    <patient name="P04" age="55" gender="Female" treatment="Med" registration="2024-01-01" admission="2024-01-02" discharge="2024-01-06" max_admission="2024-01-04" variability="1">
+      <room_properties/>
+    </patient>
+    <patient name="P06" age="68" gender="Female" treatment="Hip" registration="2024-01-01" admission="2024-01-03" discharge="2024-01-07" max_admission="2024-01-05" surgery_day="2024-01-04">
+      <room_properties>
+        <room_property name="telemetry" type="needed"/>
+      </room_properties>
+    </patient>
+    <patient name="P07" age="80" gender="Male" treatment="Med" registration="2024-01-02" admission="2024-01-03" discharge="2024-01-08" preferred_capacity="2">
+      <room_properties>
+        <room_property name="oxygen" type="preferred"/>
+      </room_properties>
+    </patient>
+    <patient name="P08" age="59" gender="Male" treatment="Hip" registration="2024-01-02" admission="2024-01-04" discharge="2024-01-08" max_admission="2024-01-06" surgery_day="2024-01-05">
+      <room_properties/>
+    </patient>
+    <patient name="P10" age="27" gender="Female" treatment="Med" registration="2024-01-05" admission="2024-01-06" discharge="2024-01-09">
+      <room_properties/>
+    </patient>
+    <patient name="P11" age="38" gender="Male" treatment="Med" registration="2024-01-05" admission="2024-01-05" discharge="2024-01-09" max_admission="2024-01-07">
+      <room_properties/>
+    </patient>
+
+    <!-- urgent patients: registration = admission = max_admission -->
+    <patient name="P05" age="33" gender="Male" treatment="Med" registration="2024-01-03" admission="2024-01-03" discharge="2024-01-05" max_admission="2024-01-03">
+      <room_properties/>
+    </patient>
+    <patient name="P09" age="41" gender="Female" treatment="Hip" registration="2024-01-04" admission="2024-01-04" discharge="2024-01-08" max_admission="2024-01-04" surgery_day="2024-01-04">
+      <room_properties/>
+    </patient>
+    <patient name="P12" age="90" gender="Female" treatment="Med" registration="2024-01-07" admission="2024-01-07" discharge="2024-01-10" max_admission="2024-01-07">
+      <room_properties/>
+    </patient>
+  </patients>
+</OrPasu_main>

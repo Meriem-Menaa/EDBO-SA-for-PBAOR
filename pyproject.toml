@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dpbaor"
+version = "0.1.0"
+description = "Hybrid Enhanced Dung Beetle Optimizer + Simulated Annealing (EDBO-SA) for the Dynamic Patient Bed Assignment problem with Operating-Room constraints (DPBAOR)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "numba", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest", "matplotlib"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
