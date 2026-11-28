@@ -1,126 +1,143 @@
-# dpbaor — Hybrid EDBO-SA for the DPBAOR
+# EDBO-SA for the DPBAOR
 
-Code accompanying the paper *Advances in healthcare optimization models and resolution of the dynamic patient bed
-assignment with operating room constraints* (Menaa, Tlili, Alshoaibi).
+Code of the paper
 
-It solves the **Dynamic Patient Bed Assignment problem with Operating-Room constraints (DPBAOR)** of
-Ceschia & Schaerf on the or-pas benchmark with a two-phase hybrid metaheuristic, run inside a daily loop:
+> M. Menaa, T. Tlili, D. Alshoaibi, **"Advances in healthcare optimization models and resolution of the dynamic patient bed assignment with operating room constraints"**.
 
-1. **Phase I — Enhanced Dung Beetle Optimizer (EDBO)**: standard DBO (ball-rolling, brood, small, thief agents)
-   plus horizontal and vertical crossover, on a repaired (always feasible) continuous encoding.
-2. **Phase II — Simulated Annealing** with the composite neighbourhood of Ceschia & Schaerf
-   (change room, swap rooms, shift admission, swap admissions).
+It solves the *Dynamic Patient Bed Assignment problem with Operating Room constraints* (DPBAOR) on the benchmark of
+[Ceschia & Schaerf (2014)](https://doi.org/10.1007/s10951-014-0407-8) by **daily re-optimization**, with an Enhanced Dung Beetle Optimizer
+(EDBO: standard DBO + horizontal and vertical crossovers) hybridized with Simulated Annealing (SA), a warm start, an admission gate with rollback,
+and an idle-resource anticipation term.
 
-Three variants are provided, as compared in Sect. 5.4 of the paper: `dbo` (standard DBO), `edbo` (DBO + crossover)
-and `edbo_sa` (the proposed hybrid).
+## Repository content
 
-## Layout
-
-```
-dpbaor-edbo-sa/
-├── src/dpbaor/
-│   ├── config.py        validator weights, SearchParams (paper configuration), the 3 algorithm presets
-│   ├── instance.py      XML parser with the semantics of the validator
-│   ├── engine.py        numba kernels: incremental cost engine, repair, scoring init, SA kernel
-│   ├── subproblem.py    daily sub-problem (frozen past + movable patients), encoding/decoding
-│   ├── edbo.py          Phase I
-│   ├── dynamic.py       daily loop (InsertPatients -> Solve -> UpdateSolution)
-│   └── validation.py    XML export/import, Python port of the validator, hard-constraint checks, optional C++ validator
-├── scripts/
-│   ├── solve.py            one instance, one algorithm, one seed
-│   ├── run_experiments.py  30 seeds x 3 algorithms, parallel, resumable (CSV)
-│   └── analyze_results.py  descriptive statistics + paired Wilcoxon tests (Tables 12-13 of the paper)
-├── tests/               unit/smoke tests + tests/data/toy_instance.xml
-├── data/instances/      put the benchmark XML files here (see its README)
-└── results/             outputs (git-ignored)
-```
+| File | Purpose |
+| --- | --- |
+| `pas_engine.py` | The engine: instance parser, random-key encoding, scoring heuristic, repair, DBO / EDBO, SA (numba kernels), warm start, admission gate + rollback, anticipation, Python port of the validator cost. |
+| `run_experiments.py` | Command-line runner: any instances × algorithms × seeds, results in a CSV (resumable). |
+| `short_fam_1_one_instance_article.ipynb` | Notebook: **one instance, one run** of the six algorithms, comparison with the literature, plots, Excel export, optional check with the original C++ validator. |
+| `short_fam_1_single_cell.py` | The same code as a single script without comments (the version meant for the article). |
+| `instances/` | Put the benchmark `.xml` files here (see `instances/README.md`). |
+| `requirements.txt`, `LICENSE`, `.gitignore` | Environment, license, ignored files. |
 
 ## Installation
 
-Python ≥ 3.10 (the paper used 3.11).
+Python 3.11 was used for the paper (3.10+ should work).
 
 ```bash
-python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-pytest -q                                                 # first run compiles the numba kernels (~1 min)
+git clone https://github.com/Meriem-Menaa/EDBO-SA-for-PBAOR.git
+cd EDBO-SA-for-PBAOR
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 ```
 
-`numba` is required for realistic run times; without it the code still runs but about 100x slower.
+Download the instances from <http://bitbucket.org/satt/or-pas> and copy the `.xml` files into `instances/`.
 
-## Configuration used in the paper
+The first run compiles the numba kernels (about 1 minute); they are cached on disk afterwards.
+Without numba the code falls back to pure Python, which is **very** slow.
 
-All defaults of `SearchParams` (`src/dpbaor/config.py`) are the paper's configuration, and `tests/test_config.py`
-checks them.
+## Quick start
 
-| Block | Parameter | Value | Paper |
-|-------|-----------|-------|-------|
-| DBO | population `N` | 100 | Sect. 5.2.1 |
-| DBO | iterations per daily solve `T_max` | 100 | Sect. 5.2 |
-| DBO | agents ball-rolling / brood / small / thief | 25 / 25 / 25 / 25 | Table 9, test 1 (retained) |
-| DBO | `k`, `b`, `S` | 0.2, 0.2, 0.1 | Table 4 |
-| DBO | ball-rolling: dance (tan) probability | 0.1 (i.e. δ < 0.9 → rolling) | Algorithm 3 |
-| EDBO | horizontal / vertical crossover rate | 0.8 / 0.8, independent test per beetle | Sect. 5.3 |
-| SA | `T0`, `Tmin`, `α` | 154.88, 1.54, 0.999 | Table 6 |
-| SA | iterations per temperature | 1086 (≈ 5·10⁶ iterations per daily solve) | Table 6 |
-| SA | moves CR / SR / ShA / SwA | 0.49 / 0.35 / 0.01 / 0.15 | Table 6 |
-| Cost | gender cost of D rooms | 50 × min(#male, #female) per room-day | Sect. 3.3 remark (validator) |
+**Notebook (one instance, one seed).** Open `short_fam_1_one_instance_article.ipynb` and run all cells.
+Default: `or_pas_dept2_short00`, seed 1, the six algorithms (about 6–8 min on a laptop).
+Set `SMOKE_TEST = True` in the first code cell to check the chain in 1–2 minutes with a tiny budget.
 
-The objective weights (Table 2) are fixed in `config.VALIDATOR_WEIGHTS`. The cost of every plan is recomputed from the
-exported solution XML by a Python port of the validator (`validation.validator_py`), as in the paper.
-
-Any parameter can be changed from the command line, e.g. `--set N=60 --set roles=15,15,35,35 --set T_max=50`.
-
-## Usage
+**Command line.**
 
 ```bash
-# 1. smoke test on the toy instance (seconds)
-python scripts/solve.py tests/data/toy_instance.xml --algo edbo_sa --seed 1 --set N=12 --set roles=3,3,3,3 \
-       --set T_max=4 --set T0=30 --set Tmin=5 --set alpha=0.7 --set per_temp=50 --set sa_max_iters=2000
+# check that everything works (tiny budget)
+python run_experiments.py --instances or_pas_dept2_short00 --seeds 1 --smoke
 
-# 2. one benchmark run with the paper configuration
-python scripts/solve.py data/instances/or_pas_dept2_long00.xml --algo edbo_sa --seed 1
+# one full instance, article budget, 10 seeds, the six algorithms
+python run_experiments.py --instances or_pas_dept2_short00 --seeds 1-10 --out short1_00.csv
 
-# 3. statistical experiment: 30 seeds x 3 algorithms (resumable: rerun the same command after an interruption)
-python scripts/run_experiments.py --instances data/instances/or_pas_dept2_long00.xml \
-       --algos dbo edbo edbo_sa --seeds 1-30 --workers 4 --out results/runs.csv
-
-# 4. tables
-python scripts/analyze_results.py results/runs.csv --out results
+# a subset of algorithms, plans exported as XML (for the C++ validator)
+python run_experiments.py --instances or_pas_dept2_short00 --algos "EDBO-SA" "EDBO-SA+I(1)" --seeds 1-3 --sol-dir solutions
 ```
 
-As a library:
+Options: `--instances`, `--instance-dir`, `--algos`, `--seeds` (`1-10` or `1,2,5`), `--out`, `--sol-dir`, `--smoke`, `--quiet`.
+An interrupted run is resumed by launching the same command again.
 
-```python
-from dpbaor import Instance, make_params, run_dynamic, evaluate_plan
+## Algorithms compared
 
-inst = Instance("data/instances/or_pas_dept2_long00.xml")
-plan, info = run_dynamic(inst, make_params("edbo_sa"), seed=1)
-ev = evaluate_plan(inst, plan, "results/solutions", tag="edbo_sa-s1")
-print(ev["py"]["total"], ev["py"]["violations"], ev["py"]["comps"])
+All six share the same encoding, repair, warm start, admission gate, dynamic loop and seeds.
+
+| Name | Beetle phase | Crossovers | SA | Anticipation γ |
+| --- | :-: | :-: | :-: | :-: |
+| `DBO` | yes | no | no | 0 |
+| `EDBO` | yes | yes | no | 0 |
+| `SA only` | no (scoring heuristic) | no | yes | 0 |
+| `EDBO-SA` | yes | yes | yes | 0 |
+| `EDBO-SA+I(0.25)` | yes | yes | yes | 0.25 |
+| `EDBO-SA+I(1)` | yes | yes | yes | 1 |
+
+## Parameters (as in the paper)
+
+- **DBO / EDBO:** N = 60, roles 12/12/14/22, T_max = 100, k = b = 0.2, S = 0.1, λ = 0.1, dance probability 0.1; crossovers p_h = p_v = 0.8 with unconditional replacement of the first parent.
+- **SA:** moves CR / SR / ShA / SwA = 0.49 / 0.35 / 0.01 / 0.15, T_min = 1.5, 2000 moves per temperature, M = 2·10⁶ moves per daily solve, α = (T_min/T₀)^(N/M); T₀ = 155 on day 0 and 25 afterwards (warm start).
+- **Warm start:** 50 % of the population built around yesterday's plan (pending patients keep their (room, day) with probability 0.8).
+- **Safeguards:** admission gate (θ₀ = 1, θ ≤ 8), re-solve with violation penalties ×20, rollback of 8 + (rollbacks already made) days, at most 8 rollbacks.
+- **Search-only penalties:** 1000 per excess bed-day, 20 per excess OR minute (never part of the reported cost).
+
+All values are in `P_ARTICLE` at the top of `pas_engine.py`.
+
+## Reproducing the paper
+
+Protocol: 6 families × 5 instances, 10 seeds (1–10), 6 algorithms. The cost of a run is the cost of the realised plan, recomputed with a Python port of the
+validator of Ceschia & Schaerf; CPU time is the `process_time` of the whole dynamic run (numba compilation and validation excluded).
+
+```bash
+for f in dept2_short dept4_short dept6_short dept2_long dept4_long dept6_long; do
+  python run_experiments.py --instances or_pas_${f}00 or_pas_${f}01 or_pas_${f}02 or_pas_${f}03 or_pas_${f}04 \
+         --seeds 1-10 --out results_${f}.csv --quiet &
+done
+wait
 ```
 
-## Validation
+This is roughly **90 CPU-hours** in total (about 6 400 s per (instance, seed) summed over the six families, ×50); the families can be run in parallel as above.
+Run times depend on the machine (paper: Intel Core i5-11300H, 16 GB RAM, Windows 11).
 
-* The cost of the last daily solve (incremental engine) must equal the validator cost of the realised plan; `solve.py`
-  prints a warning otherwise and the tests assert it.
-* `ev["hard"]` lists the hard-constraint checks (room capacity, room suitability, stay continuity, admission window,
-  already-present patients, OR specialism and total OR time); all counts must be 0.
-* Optional: pass `--cpp-src or_pas_validator.cc` to `solve.py` to compile and run the original C++ validator
-  (needs `g++` and `libxml++-2.6`). Its gender cost is the proportional one, so keep the default `gender_prop=True`.
+### Main results (mean final cost over the 10 runs of each of the 5 instances; feasible runs only)
 
-## Reproducibility notes
+| Method | Short1 | Short2 | Short3 | Long1 | Long2 | Long3† |
+| --- | --: | --: | --: | --: | --: | --: |
+| SA of Ceschia & Schaerf | 55 121 | 108 644 | 164 641 | 127 817 | 215 120 | 377 925 |
+| Best known (Zhu et al., MIP) | 52 748 | 103 075 | 155 280 | 114 669 | 186 539 | 331 349 |
+| DBO | 71 700 | 134 950 | 209 045 | 160 681 | 268 126 | 454 641 |
+| EDBO | 64 749 | 128 258 | 199 581 | 149 497 | 253 096 | 443 623 |
+| SA only | 57 290 | 110 819 | 167 421 | 131 624 | 202 527 | 338 287 |
+| EDBO-SA | 57 474 | 110 546 | 167 357 | 132 094 | 202 823 | 340 085 |
+| EDBO-SA+I(0.25) | 56 371 | 109 486 | 166 790 | 126 978 | 197 474 | 332 825 |
+| EDBO-SA+I(1) | 55 964 | 108 252 | 166 638 | 124 907 | 194 407 | 331 501 |
 
-* Seeds: run `s` of every algorithm uses the same seed `s`, so comparisons are paired. A daily solve `d` uses the seeds
-  `s·100003 + d·1009` (EDBO) and `s·7919 + d` (SA).
-* CPU time is the process time of the whole dynamic run (all daily solves), validation excluded.
-* Cost values of the parameter-tuning runs (Sect. 5.2) and of the independent runs (Sect. 5.4) are not comparable
-  with each other, as stated in the paper.
+† Long3: mean over instances 02, 03, 04 only (no feasible run of the SA-based methods on Long3 00 and 01). See the paper for feasibility counts, statistical tests and the full discussion.
 
-## Data and code availability
+## Implementation notes
 
-Benchmark instances, best-known solutions and validator: <http://bitbucket.org/satt/or-pas>.
-Repository: `https://github.com/<username>/<repository>` (DOI: 10.5281/zenodo.XXXXXXX) — fill in before submission.
+- **Same-gender (D room) cost.** The paper uses the reading *50 × min(#M, #F) per room-day*; the original C++ validator charges 50 once per room-day with both genders.
+  The code reports both: `cost` (paper reading, `PAS_GENDER_PROP=1`, the default) and `cost_valsrc` (validator-source reading).
+- **DBO search areas.** The code follows the *original* DBO: `Ub* = min(X*(1+R), Ub)` and `Ubb = min(Xb(1+R), Ub)`.
+  (Table 3 of the paper prints `(1−R)` for these two bounds, which is a typo.)
+- **Optional C++ validator check** (last notebook section): needs `g++`, `pkg-config`, `libxml++-2.6` and `or_pas_validator_noschema.cc` from the benchmark repository; skipped silently otherwise.
+- Results are reproducible for a given seed on a given machine and numba version; small differences across platforms are possible.
+
+## Citation
+
+```bibtex
+@unpublished{menaa_edbosa_dpbaor,
+  author = {Menaa, Mariem and Tlili, Takwa and Alshoaibi, Deema},
+  title  = {Advances in healthcare optimization models and resolution of the dynamic patient bed assignment with operating room constraints},
+  note   = {Manuscript},
+  year   = {2026}
+}
+```
+
+Please also cite the benchmark: S. Ceschia and A. Schaerf, *Dynamic patient admission scheduling with operating room constraints, flexible horizons, and patient delays*, Journal of Scheduling 19(4), 377–389 (2014).
 
 ## License
 
-Add the license of your choice (e.g. MIT) as `LICENSE` before publishing.
+MIT, see `LICENSE`. The benchmark instances and validator belong to their authors and are not included.
+
+## Contact
+
+Mariem Menaa, LARODEC, ISG Tunis — menaameriem7@gmail.com
